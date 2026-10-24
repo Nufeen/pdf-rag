@@ -5,7 +5,7 @@ Local RAG (Retrieval-Augmented Generation) CLI for searching a folder of PDF boo
 Key ideas:
 
 - Base scenario is fully local usage — no cloud services. Ollama for embeddings and LLM inference, ChromaDB for vector storage.
-- OpenAI-compatible providers are also supported (vLLM, LM Studio, remote OpenAI, etc.) via `PROVIDER_TYPE=openai`
+- OpenAI-compatible providers are also supported via `PROVIDER_TYPE=openai`
 - Keeping things as simple as it can be
 
 ## Getting Started
@@ -20,7 +20,7 @@ your PDFs → pedro index → vector DB → pedro ask → answer
 2. `pedro index` reads them, splits into chunks, embeds each chunk, stores in a local vector DB
 3. `pedro ask` embeds your question, finds the most relevant chunks, sends them to a local LLM, streams the answer back
 
-Nothing leaves your machine.
+When using Ollama nothing leaves your machine.
 
 After playing with parameters and models, when you get `pedro ask` to work quickly
 you can start using `pedro research` for multi-step reasoning.
@@ -124,7 +124,7 @@ OPENAI_API_KEY=not-needed
 
 When `PROVIDER_TYPE=ollama` (the default), all behaviour is identical to before — `OPENAI_*` variables are ignored.
 
-## Local Model Recommendations (actual for apr 2026)
+## Local Model Recommendations (2026)
 
 ### Embedding model
 
@@ -134,18 +134,6 @@ When `PROVIDER_TYPE=ollama` (the default), all behaviour is identical to before 
 | `nomic-embed-text`  | 768  | Default, fast, good baseline                          |
 | `bge-m3`            | 1024 | Best quality, multilingual, slightly slower           |
 
-### LLM
-
-| Model           | Size    | Context | Notes                                                                      |
-| --------------- | ------- | ------- | -------------------------------------------------------------------------- |
-| `command-r:35b` | 35B     | 128k    | **Recommended** — fine-tuned specifically for RAG, native citation support |
-| `mixtral:8x7b`  | 47B MoE | 32k     | Excellent quality, fast due to MoE architecture                            |
-| `llama3.1:70b`  | 70B     | 128k    | Best reasoning if VRAM allows                                              |
-| `qwen2.5:32b`   | 32B     | 128k    | Strong choice for non-English books                                        |
-| `mistral:7b`    | 7B      | 8k      | Minimum viable, good for low-memory hosts                                  |
-
-`command-r:35b` is the best fit for RAG specifically — it's trained to ground answers in retrieved context
-and produce accurate citations rather than hallucinate beyond the provided excerpts.
 
 ## macOS Setup
 
@@ -182,7 +170,7 @@ uv pip install -e .
 **Copy and edit the env file:**
 
 ```bash
-cp .env.example .env
+cp .env.ollama.example .env
 # edit .env — set OLLAMA_BASE_URL to your Ollama host IP
 ```
 
@@ -482,34 +470,3 @@ All variables can also be passed as CLI flags — run `pedro index --help`, `ped
 ## Customizing Prompts
 
 All prompts live in the `prompts/` folder. Edit any file directly — changes take effect on the next command, no reinstall needed.
-
-| File                             | Used by                | Model        | Placeholders              | Purpose                                                                                 |
-| -------------------------------- | ---------------------- | ------------ | ------------------------- | --------------------------------------------------------------------------------------- |
-| `prompts/answer.txt`             | `pedro ask`            | `LLM_MODEL`  | `{question}`, `{context}` | System prompt for answer generation — controls tone, citation format, grounding rules   |
-| `prompts/plan_subquestions.txt`  | `pedro research`       | `FAST_MODEL` | `{question}`, `{n}`       | Instructs the model to decompose the question into N sub-questions                      |
-| `prompts/reflect.txt`            | `pedro research`       | `FAST_MODEL` | `{question}`, `{answer}`  | Asks the model to evaluate completeness and identify gaps in the current answer         |
-| `prompts/synthesize.txt`         | `pedro research`       | `LLM_MODEL`  | `{question}`, `{context}` | Instructs the model to combine all research findings into a final answer                |
-| `prompts/translate_question.txt` | `pedro research`       | `FAST_MODEL` | `{text}`, `{lang}`        | Translates a sub-question into a target language (used when `SEARCH_LANGUAGES` is set)  |
-
-Prompt files support `{placeholders}` filled at runtime. Do not remove placeholders — the tool will fail if they are missing.
-
-## RAG Evaluation
-
-Pedro includes a custom evaluation framework to measure answer quality across different configurations (models, top_k, prompt variants). See [eval/README.md](eval/README.md) for usage.
-
-## Notes
-
-Tools and projects to look at in the context of the problem:
-
-- https://github.com/zylon-ai/private-gpt
-
-- https://github.com/assafelovic/gpt-researcher
-
-- https://developers.llamaindex.ai/python/examples/
-
-- https://github.com/langchain-ai/langchain
-
-- https://github.com/Mintplex-Labs/anything-llm
-
-I tried some but surprisingly ended with generating own code since in all cases
-it turned out to be not that easy to get fully local stack working out of the box
