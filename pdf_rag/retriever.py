@@ -1,7 +1,7 @@
 from chromadb import Collection
 
 from .config import EMBED_MODEL, OLLAMA_BASE_URL, TOP_K
-from .provider import embed
+from .provider import embed, embed_base_url
 
 
 def query(
@@ -15,9 +15,7 @@ def query(
         query_embedding = embed([question], embed_model, base_url)[0]
     except Exception as e:
         if "connection" in str(e).lower() or "refused" in str(e).lower():
-            from .config import OPENAI_BASE_URL, PROVIDER_TYPE
-            url = OPENAI_BASE_URL if PROVIDER_TYPE == "openai" else base_url
-            raise SystemExit(f"Cannot reach embed provider at {url}. Check your provider settings.\nError: {e}")
+            raise SystemExit(f"Cannot reach embed provider at {embed_base_url(base_url)}. Check your provider settings.\nError: {e}")
         raise
 
     results = collection.query(

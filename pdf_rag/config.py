@@ -14,7 +14,8 @@ def _int(name: str, default: int) -> int:
 
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-PROVIDER_TYPE = os.getenv("PROVIDER_TYPE", "ollama")  # "ollama" | "openai"
+PROVIDER_TYPE = os.getenv("PROVIDER_TYPE", "ollama")  # "ollama" | "openai" (chat)
+EMBED_PROVIDER = os.getenv("EMBED_PROVIDER", PROVIDER_TYPE)  # "ollama" | "openai" (embeddings)
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")

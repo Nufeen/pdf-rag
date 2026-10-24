@@ -109,9 +109,7 @@ def index_folder(
         except Exception as e:
             msg = str(e)
             if "connection" in msg.lower() or "refused" in msg.lower():
-                from .config import OPENAI_BASE_URL, PROVIDER_TYPE
-                url = OPENAI_BASE_URL if PROVIDER_TYPE == "openai" else base_url
-                raise SystemExit(f"Cannot reach embed provider at {url}. Check your provider settings.\nError: {e}")
+                raise SystemExit(f"Cannot reach embed provider at {provider.embed_base_url(base_url)}. Check your provider settings.\nError: {e}")
             click.echo(click.style(f"Warning: skipping {pdf_path.name} — embed error: {e}", fg="yellow"))
             continue
 

@@ -47,8 +47,9 @@ def seeded_collection():
 
 @pytest.fixture(autouse=True)
 def force_ollama_provider(monkeypatch):
-    """Force PROVIDER_TYPE=ollama so tests are not affected by local .env."""
+    """Force PROVIDER_TYPE/EMBED_PROVIDER=ollama so tests are not affected by local .env."""
     monkeypatch.setattr(_provider, "PROVIDER_TYPE", "ollama")
+    monkeypatch.setattr(_provider, "EMBED_PROVIDER", "ollama")
 
 
 @pytest.fixture()

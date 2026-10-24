@@ -1,7 +1,8 @@
 """
 Provider abstraction for LLM chat and embeddings.
 
-Dispatches to Ollama or an OpenAI-compatible endpoint based on PROVIDER_TYPE.
+Chat is dispatched on PROVIDER_TYPE; embeddings on EMBED_PROVIDER, so the two
+can use different backends (e.g. OpenAI chat + Ollama embeddings).
 Both return/yield dicts matching Ollama's shape so call sites need no changes.
 """
 
@@ -9,7 +10,13 @@ import json
 
 import requests
 
-from .config import OLLAMA_BASE_URL, OPENAI_API_KEY, OPENAI_BASE_URL, PROVIDER_TYPE
+from .config import (
+    EMBED_PROVIDER,
+    OLLAMA_BASE_URL,
+    OPENAI_API_KEY,
+    OPENAI_BASE_URL,
+    PROVIDER_TYPE,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +79,10 @@ class _OpenAIClient:
             if data == "[DONE]":
                 break
             chunk = json.loads(data)
-            content = chunk["choices"][0]["delta"].get("content") or ""
+            choices = chunk.get("choices") or []
+            if not choices:
+                continue  # usage-only or empty chunk (some OpenAI-compatible servers)
+            content = (choices[0].get("delta") or {}).get("content") or ""
             if content:
                 yield {"message": {"content": content}}
 
@@ -94,10 +104,17 @@ def embed(
     base_url: str = OLLAMA_BASE_URL,
     batch_size: int = 32,
 ) -> list[list[float]]:
-    """Embed texts using the configured provider. Returns list of float vectors."""
-    if PROVIDER_TYPE == "openai":
+    """Embed texts using the configured embedding provider. Returns list of float vectors."""
+    if EMBED_PROVIDER == "openai":
         return _openai_embed(texts, model, batch_size)
     return _ollama_embed(texts, model, base_url, batch_size)
+
+
+def embed_base_url(base_url: str = OLLAMA_BASE_URL) -> str:
+    """Return the URL embeddings are sent to (for error messages)."""
+    if EMBED_PROVIDER == "openai":
+        return OPENAI_BASE_URL
+    return base_url
 
 
 def _ollama_embed(texts: list[str], model: str, base_url: str, batch_size: int) -> list[list[float]]:
@@ -109,6 +126,15 @@ def _ollama_embed(texts: list[str], model: str, base_url: str, batch_size: int) 
             json={"model": model, "input": batch},
             timeout=120,
         )
+        if resp.status_code == 404:
+            try:
+                detail = resp.json().get("error", resp.text[:200])
+            except ValueError:
+                detail = resp.text[:200]
+            raise RuntimeError(
+                f"Ollama at {base_url} returned 404 for /api/embed: {detail}. "
+                f"Check that the model {model!r} is pulled (ollama list) and Ollama version >= 0.3.0."
+            )
         resp.raise_for_status()
         embeddings.extend(resp.json()["embeddings"])
     return embeddings

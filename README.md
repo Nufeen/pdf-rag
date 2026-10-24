@@ -450,6 +450,7 @@ pedro index ~/Books/ --force
 | Variable                  | Default                  | Description                                                                                 |
 | ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
 | `PROVIDER_TYPE`           | `ollama`                 | LLM provider: `ollama` or `openai`                                                          |
+| `EMBED_PROVIDER`          | `PROVIDER_TYPE`          | Embedding provider: `ollama` or `openai` — lets you mix e.g. OpenAI chat with Ollama embeddings |
 | `OLLAMA_BASE_URL`         | `http://localhost:11434` | Ollama host URL (used when `PROVIDER_TYPE=ollama`)                                          |
 | `OPENAI_BASE_URL`         | `https://api.openai.com/v1` | OpenAI-compatible endpoint (used when `PROVIDER_TYPE=openai`)                            |
 | `OPENAI_API_KEY`          | `` (empty)               | API key sent as `Bearer` token (used when `PROVIDER_TYPE=openai`)                           |
