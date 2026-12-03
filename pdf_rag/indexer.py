@@ -1,22 +1,24 @@
 import hashlib
 from pathlib import Path
+from typing import Any
 
 import chromadb
 import click
 import fitz  # PyMuPDF
 
+from . import provider
 from .chunker import split_text
 from .config import (
     CHROMA_BATCH_SIZE,
-    DB_PATH,
     CHUNK_OVERLAP,
     CHUNK_SIZE,
     COLLECTION_NAME,
+    DB_PATH,
     EMBED_BATCH_SIZE,
     EMBED_MODEL,
     OLLAMA_BASE_URL,
 )
-from . import provider
+
 
 def compute_file_hash(path: str) -> str:
     h = hashlib.sha256()
@@ -36,7 +38,9 @@ def extract_pages(pdf_path: str) -> list[dict]:
     return pages
 
 
-def batch_embed(texts: list[str], model: str, base_url: str, batch_size: int = EMBED_BATCH_SIZE) -> list[list[float]]:
+def batch_embed(
+    texts: list[str], model: str, base_url: str, batch_size: int = EMBED_BATCH_SIZE
+) -> list[list[float]]:
     return provider.embed(texts, model, base_url, batch_size)
 
 
@@ -89,16 +93,18 @@ def index_folder(
             print(f"No extractable text in: {pdf_path.name}")
             continue
 
-        all_chunks = []
+        all_chunks: list[dict[str, Any]] = []
         for page_data in pages:
             chunks = split_text(page_data["text"], CHUNK_SIZE, CHUNK_OVERLAP)
             for chunk in chunks:
-                all_chunks.append({
-                    "text": chunk,
-                    "page_num": page_data["page_num"],
-                    "source_file": pdf_path.name,
-                    "source_hash": file_hash,
-                })
+                all_chunks.append(
+                    {
+                        "text": chunk,
+                        "page_num": page_data["page_num"],
+                        "source_file": pdf_path.name,
+                        "source_hash": file_hash,
+                    }
+                )
 
         texts = [c["text"] for c in all_chunks]
 
@@ -108,24 +114,24 @@ def index_folder(
         except Exception as e:
             msg = str(e)
             if "connection" in msg.lower() or "refused" in msg.lower():
-                raise SystemExit(f"Cannot reach embed provider at {provider.embed_base_url(base_url)}. Check your provider settings.\nError: {e}")
-            click.echo(click.style(f"Warning: skipping {pdf_path.name} — embed error: {e}", fg="yellow"))
+                raise SystemExit(
+                    f"Cannot reach embed provider at {provider.embed_base_url(base_url)}. "
+                    f"Check your provider settings.\nError: {e}"
+                ) from e
+            click.echo(
+                click.style(f"Warning: skipping {pdf_path.name} — embed error: {e}", fg="yellow")
+            )
             continue
 
-        ids = [
-            chunk_id(c["source_file"], c["page_num"], i)
-            for i, c in enumerate(all_chunks)
-        ]
-        metadatas = [
-            {k: v for k, v in c.items() if k != "text"}
-            for c in all_chunks
-        ]
+        ids = [chunk_id(c["source_file"], c["page_num"], i) for i, c in enumerate(all_chunks)]
+        metadatas = [{k: v for k, v in c.items() if k != "text"} for c in all_chunks]
 
         for i in range(0, len(all_chunks), CHROMA_BATCH_SIZE):
+            # Chroma's stubs want invariant Sequence/Mapping types; our plain lists are valid.
             collection.add(
                 ids=ids[i : i + CHROMA_BATCH_SIZE],
-                embeddings=embeddings[i : i + CHROMA_BATCH_SIZE],
+                embeddings=embeddings[i : i + CHROMA_BATCH_SIZE],  # ty: ignore[invalid-argument-type]
                 documents=texts[i : i + CHROMA_BATCH_SIZE],
-                metadatas=metadatas[i : i + CHROMA_BATCH_SIZE],
+                metadatas=metadatas[i : i + CHROMA_BATCH_SIZE],  # ty: ignore[invalid-argument-type]
             )
         print(f"Indexed: {pdf_path.name} ({len(all_chunks)} chunks)")

@@ -18,14 +18,15 @@ from .config import (
     PROVIDER_TYPE,
 )
 
-
 # ---------------------------------------------------------------------------
 # Ollama
 # ---------------------------------------------------------------------------
 
+
 class _OllamaClient:
     def __init__(self, host: str) -> None:
         from ollama import Client
+
         self._client = Client(host=host)
 
     def chat(self, model: str, messages: list[dict], stream: bool = False):
@@ -35,6 +36,7 @@ class _OllamaClient:
 # ---------------------------------------------------------------------------
 # OpenAI-compatible
 # ---------------------------------------------------------------------------
+
 
 class _OpenAIClient:
     def __init__(self, base_url: str, api_key: str) -> None:
@@ -91,6 +93,7 @@ class _OpenAIClient:
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def make_client(base_url: str = OLLAMA_BASE_URL):
     """Return a chat client for the configured provider."""
     if PROVIDER_TYPE == "openai":
@@ -129,7 +132,9 @@ def embed_base_url(base_url: str = OLLAMA_BASE_URL) -> str:
     return embed_target(base_url)[1]
 
 
-def _ollama_embed(texts: list[str], model: str, base_url: str, batch_size: int) -> list[list[float]]:
+def _ollama_embed(
+    texts: list[str], model: str, base_url: str, batch_size: int
+) -> list[list[float]]:
     embeddings: list[list[float]] = []
     for i in range(0, len(texts), batch_size):
         batch = texts[i : i + batch_size]

@@ -16,7 +16,7 @@ def split_text(text: str, chunk_size: int, overlap: int) -> list[str]:
 
         if sep == "":
             # Hard split by character
-            return [text[i:i + chunk_size] for i in range(0, len(text), chunk_size - overlap)]
+            return [text[i : i + chunk_size] for i in range(0, len(text), chunk_size - overlap)]
 
         parts = text.split(sep)
         chunks = []

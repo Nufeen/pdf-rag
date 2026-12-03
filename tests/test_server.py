@@ -30,6 +30,7 @@ def parse_sse(response) -> list[dict]:
 
 # ── /v1/ask ───────────────────────────────────────────────────────────────────
 
+
 def test_ask_streams_tokens(seeded_collection, mock_embed, mock_ollama_chat):
     app = make_app(db_path="unused", base_url=OLLAMA_URL)
     with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
@@ -102,12 +103,16 @@ def test_ask_has_no_debug_events_by_default(seeded_collection, mock_embed, mock_
 
 # ── /v1/research ──────────────────────────────────────────────────────────────
 
+
 def test_research_streams_tokens(seeded_collection, mock_embed, mock_ollama_chat):
     app = make_app(db_path="unused", base_url=OLLAMA_URL)
     with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
         with TestClient(app) as client:
-            with client.stream("POST", "/v1/research",
-                               json={"question": "What is entropy?", "depth": 1, "n_subquestions": 1}) as r:
+            with client.stream(
+                "POST",
+                "/v1/research",
+                json={"question": "What is entropy?", "depth": 1, "n_subquestions": 1},
+            ) as r:
                 events = parse_sse(r)
     assert any(e["kind"] == "token" for e in events)
 
@@ -116,8 +121,11 @@ def test_research_ends_with_done(seeded_collection, mock_embed, mock_ollama_chat
     app = make_app(db_path="unused", base_url=OLLAMA_URL)
     with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
         with TestClient(app) as client:
-            with client.stream("POST", "/v1/research",
-                               json={"question": "What is entropy?", "depth": 1, "n_subquestions": 1}) as r:
+            with client.stream(
+                "POST",
+                "/v1/research",
+                json={"question": "What is entropy?", "depth": 1, "n_subquestions": 1},
+            ) as r:
                 events = parse_sse(r)
     assert events[-1]["kind"] == "done"
 
@@ -126,14 +134,18 @@ def test_research_streams_planning_log(seeded_collection, mock_embed, mock_ollam
     app = make_app(db_path="unused", base_url=OLLAMA_URL)
     with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
         with TestClient(app) as client:
-            with client.stream("POST", "/v1/research",
-                               json={"question": "What is entropy?", "depth": 1, "n_subquestions": 1}) as r:
+            with client.stream(
+                "POST",
+                "/v1/research",
+                json={"question": "What is entropy?", "depth": 1, "n_subquestions": 1},
+            ) as r:
                 events = parse_sse(r)
     log_texts = " ".join(e["text"] for e in events if e["kind"] == "log")
     assert "Planning" in log_texts
 
 
 # ── /v1/models ────────────────────────────────────────────────────────────────
+
 
 def test_models_lists_pedro_ask_and_research(seeded_collection, mock_embed, mock_ollama_chat):
     app = make_app(db_path="unused", base_url=OLLAMA_URL)
@@ -189,9 +201,7 @@ def test_chat_ask_streams_content_tokens(seeded_collection, mock_embed, mock_oll
         with TestClient(app) as client:
             with client.stream("POST", "/v1/chat/completions", json=_CHAT_ASK) as r:
                 chunks = _parse_oai_sse(r)
-    content = "".join(
-        c["choices"][0]["delta"].get("content", "") for c in chunks
-    )
+    content = "".join(c["choices"][0]["delta"].get("content", "") for c in chunks)
     assert "Response from" in content
 
 
@@ -208,8 +218,7 @@ def test_chat_ask_non_streaming(seeded_collection, mock_embed, mock_ollama_chat)
     app = make_app(db_path="unused", base_url=OLLAMA_URL)
     with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
         with TestClient(app) as client:
-            r = client.post("/v1/chat/completions",
-                            json={**_CHAT_ASK, "stream": False})
+            r = client.post("/v1/chat/completions", json={**_CHAT_ASK, "stream": False})
     assert r.status_code == 200
     body = r.json()
     assert body["object"] == "chat.completion"
@@ -222,7 +231,5 @@ def test_chat_research_streams(seeded_collection, mock_embed, mock_ollama_chat):
         with TestClient(app) as client:
             with client.stream("POST", "/v1/chat/completions", json=_CHAT_RESEARCH) as r:
                 chunks = _parse_oai_sse(r)
-    content = "".join(
-        c["choices"][0]["delta"].get("content", "") for c in chunks
-    )
+    content = "".join(c["choices"][0]["delta"].get("content", "") for c in chunks)
     assert "Response from" in content

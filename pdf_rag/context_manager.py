@@ -35,12 +35,3 @@ class SessionContext:
         self.summary = response["message"]["content"].strip()
         self.turn_count += 1
         return self.summary
-
-    def enrich_context(self, chunks_context: str) -> str:
-        if not self.summary:
-            return chunks_context
-        return f"Session context: {self.summary}\n\n{chunks_context}"
-
-    def reset(self) -> None:
-        self.summary = ""
-        self.turn_count = 0

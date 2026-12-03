@@ -10,38 +10,22 @@ def test_session_context_initial_state():
     assert ctx.turn_count == 0
 
 
-def test_enrich_context_no_summary():
-    ctx = SessionContext()
-    chunks_ctx = "Retrieved chunks context"
-    result = ctx.enrich_context(chunks_ctx)
-    assert result == chunks_ctx
-
-
-def test_enrich_context_with_summary():
-    ctx = SessionContext(summary="Previous conversation summary")
-    chunks_ctx = "Retrieved chunks context"
-    result = ctx.enrich_context(chunks_ctx)
-    assert "Session context: Previous conversation summary" in result
-    assert chunks_ctx in result
-
-
-def test_session_context_reset():
-    ctx = SessionContext(summary="Some summary", turn_count=5)
-    ctx.reset()
-    assert ctx.summary == ""
-    assert ctx.turn_count == 0
-
-
 def _make_chat(content: str):
     def _chat(self, model, messages, stream=False, **kwargs):
         return {"message": {"content": content}}
+
     return _chat
 
 
 def test_update_sets_summary_and_increments_turn():
     ctx = SessionContext()
     with patch("ollama.Client.chat", _make_chat("Discussed entropy and information theory.")):
-        ctx.update("What is entropy?", "Entropy is disorder.", client=__import__("ollama").Client(host=OLLAMA_URL), model="m")
+        ctx.update(
+            "What is entropy?",
+            "Entropy is disorder.",
+            client=__import__("ollama").Client(host=OLLAMA_URL),
+            model="m",
+        )
     assert ctx.summary == "Discussed entropy and information theory."
     assert ctx.turn_count == 1
 
@@ -55,7 +39,12 @@ def test_update_uses_previous_summary_in_prompt():
         return {"message": {"content": "Updated summary."}}
 
     with patch("ollama.Client.chat", _chat):
-        ctx.update("Follow-up?", "More detail.", client=__import__("ollama").Client(host=OLLAMA_URL), model="m")
+        ctx.update(
+            "Follow-up?",
+            "More detail.",
+            client=__import__("ollama").Client(host=OLLAMA_URL),
+            model="m",
+        )
 
     assert "Prior: entropy discussed." in captured["prompt"]
 

@@ -10,10 +10,11 @@ def run_research(args, seeded_col):
     runner = CliRunner()
     with patch("chromadb.PersistentClient") as mock_chroma:
         mock_chroma.return_value.get_or_create_collection.return_value = seeded_col
-        return runner.invoke(cli, ["research"] + args + ["--ollama-url", OLLAMA_URL])
+        return runner.invoke(cli, ["research", *args, "--ollama-url", OLLAMA_URL])
 
 
 # ── Stage: Plan ────────────────────────────────────────────────────────────────
+
 
 def test_plan_stage_present(seeded_collection, mock_embed, mock_ollama_chat):
     result = run_research(
@@ -46,6 +47,7 @@ def test_plan_stage_multi_question_input(seeded_collection, mock_embed, mock_oll
 
 # ── Stage: Execute ─────────────────────────────────────────────────────────────
 
+
 def test_execute_stage_present(seeded_collection, mock_embed, mock_ollama_chat):
     result = run_research(
         ["What is entropy?", "--depth", "1", "--sub-questions", "1"],
@@ -74,6 +76,7 @@ def test_execute_stage_shows_source_files(seeded_collection, mock_embed, mock_ol
 
 # ── Stage: Reflect ─────────────────────────────────────────────────────────────
 
+
 def test_reflect_stage_absent_at_depth_1(seeded_collection, mock_embed, mock_ollama_chat):
     result = run_research(
         ["What is entropy?", "--depth", "1", "--sub-questions", "1"],
@@ -93,6 +96,7 @@ def test_reflect_stage_present_at_depth_2(seeded_collection, mock_embed, mock_ol
 
 # ── Stage: Synthesize ──────────────────────────────────────────────────────────
 
+
 def test_synthesize_stage_present(seeded_collection, mock_embed, mock_ollama_chat):
     result = run_research(
         ["What is entropy?", "--depth", "1", "--sub-questions", "1"],
@@ -110,6 +114,7 @@ def test_synthesize_produces_output(seeded_collection, mock_embed, mock_ollama_c
 
 
 # ── Stage: Sources ─────────────────────────────────────────────────────────────
+
 
 def test_sources_stage_present(seeded_collection, mock_embed, mock_ollama_chat):
     result = run_research(

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 DebugFn = Callable[[str], None]
@@ -59,18 +59,14 @@ class DebugTrace:
         if self.request_id:
             prefix += f" request={self.request_id}"
         details = " ".join(
-            f"{key}={_format_value(value)}"
-            for key, value in fields.items()
-            if value is not None
+            f"{key}={_format_value(value)}" for key, value in fields.items() if value is not None
         )
         line = f"{prefix}: {message}"
         if details:
             line += f" | {details}"
-        try:
+        # Diagnostics are best-effort (e.g. a TUI may be closing).
+        with suppress(Exception):
             self._emit(line)
-        except Exception:
-            # Diagnostics are best-effort (e.g. a TUI may be closing).
-            pass
 
     @contextmanager
     def span(self, message: str, **fields: Any) -> Iterator[None]:

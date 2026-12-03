@@ -13,8 +13,8 @@ from ollama import Client
 
 from pdf_rag.config import DB_PATH, EMBED_MODEL, LLM_MODEL, OLLAMA_BASE_URL, TOP_K
 from pdf_rag.llm import generate_answer
-from pdf_rag.retriever import query
 from pdf_rag.researcher import _open_collection
+from pdf_rag.retriever import query
 
 from .scorer import score
 
@@ -22,7 +22,7 @@ from .scorer import score
 def load_dataset(path: str) -> list[dict]:
     """Load Q&A pairs from JSONL file."""
     items = []
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line:
@@ -181,7 +181,7 @@ def print_leaderboard(results: list[dict]) -> None:
         print("LEADERBOARD")
         print("=" * 70)
 
-        for i, (model, top_k, variant, avg_score, count) in enumerate(leaderboard):
+        for i, (model, top_k, variant, avg_score, _count) in enumerate(leaderboard):
             bar_len = int((avg_score / max_score) * bar_width) if max_score > 0 else 0
             bar = "█" * bar_len
             label = f"{model}:{top_k}:{variant}"
@@ -212,7 +212,7 @@ def print_leaderboard(results: list[dict]) -> None:
         print("LEADERBOARD")
         print("=" * 60)
 
-        for i, (model, top_k, avg_score, count) in enumerate(leaderboard):
+        for i, (model, top_k, avg_score, _count) in enumerate(leaderboard):
             bar_len = int((avg_score / max_score) * bar_width) if max_score > 0 else 0
             bar = "█" * bar_len
             label = f"{model} ({top_k})"

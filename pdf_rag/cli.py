@@ -1,11 +1,11 @@
 import click
 
 from .config import (
-    DB_PATH,
-    LLM_MODEL,
     ASK_LLM_MODEL,
+    DB_PATH,
     EMBED_MODEL,
     FAST_MODEL,
+    LLM_MODEL,
     OLLAMA_BASE_URL,
     RESEARCH_DEPTH,
     RESEARCH_N_SUBQUESTIONS,
@@ -117,9 +117,7 @@ def ask(
                 debug_fn=debug_fn if debug else None,
             )
         except Exception as exc:
-            raise click.ClickException(
-                f"Server ask failed at {server_url}: {exc}"
-            ) from exc
+            raise click.ClickException(f"Server ask failed at {server_url}: {exc}") from exc
         print()
     else:
         run_ask(
@@ -221,6 +219,7 @@ def research_cmd(
 def serve(host, port):
     """Start the pedro HTTP server."""
     import uvicorn
+
     from .server import make_app
 
     app = make_app(

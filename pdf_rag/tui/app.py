@@ -1,23 +1,23 @@
+from rich.markup import escape
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.reactive import reactive
 from textual.widgets import Footer, Input, RichLog, Static
 from textual.worker import Worker, get_current_worker
-from rich.markup import escape
 
 from ..config import (
-    LLM_MODEL,
     ASK_LLM_MODEL,
     DB_PATH,
     EMBED_MODEL,
     FAST_MODEL,
+    LLM_MODEL,
     OLLAMA_BASE_URL,
     PDF_EXPORT_PATH,
     RESEARCH_DEPTH,
     RESEARCH_N_SUBQUESTIONS,
     SEARCH_LANGUAGES,
-    SESSIONS_PATH,
     SERVER_URL,
+    SESSIONS_PATH,
     TOP_K,
     TRANSLATE_MODEL,
 )

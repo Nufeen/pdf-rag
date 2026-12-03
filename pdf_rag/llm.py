@@ -1,11 +1,10 @@
+import time
 from collections.abc import Callable
 from pathlib import Path
-import time
 
 from .config import LLM_MODEL, OLLAMA_BASE_URL
 from .debug import DebugFn, DebugTrace
 from .provider import chat_target, make_client
-
 
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 
@@ -148,5 +147,5 @@ def generate_answer(
         if "connection" in str(e).lower() or "refused" in str(e).lower():
             raise SystemExit(
                 f"Cannot reach LLM provider at {base_url}. Check your provider settings."
-            )
+            ) from e
         raise

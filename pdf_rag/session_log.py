@@ -1,4 +1,5 @@
 import json
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
@@ -19,10 +20,8 @@ class SessionLog:
             for line in f:
                 line = line.strip()
                 if line:
-                    try:
+                    with suppress(json.JSONDecodeError):
                         entries.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        pass
         return entries
 
     def append(self, mode: str, question: str, answer: str) -> None:

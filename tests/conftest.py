@@ -1,7 +1,9 @@
+from unittest.mock import patch
+
+import chromadb
 import pytest
 import responses as resp_lib
-import chromadb
-from unittest.mock import patch
+
 import pdf_rag.provider as _provider
 
 FAKE_VECTOR = [0.1, 0.2, 0.3, 0.4]
@@ -67,6 +69,7 @@ def mock_embed():
 @pytest.fixture()
 def mock_ollama_chat():
     """Patch ollama.Client.chat to return content keyed by model name."""
+
     def _chat(self, model, messages, stream=False, **kwargs):
         return _chat_response(model, stream)
 

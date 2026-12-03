@@ -3,8 +3,8 @@ from unittest.mock import patch
 from pdf_rag.researcher import _parse_questions, reflect
 from tests.conftest import OLLAMA_URL
 
-
 # ── _parse_questions ──────────────────────────────────────────────────────────
+
 
 def test_parse_single_question():
     result = _parse_questions("What is entropy?")
@@ -48,9 +48,11 @@ def test_parse_mixed_newline_and_question_mark():
 
 # ── reflect ───────────────────────────────────────────────────────────────────
 
+
 def _make_chat(content: str):
     def _chat(self, model, messages, stream=False, **kwargs):
         return {"message": {"content": content}}
+
     return _chat
 
 

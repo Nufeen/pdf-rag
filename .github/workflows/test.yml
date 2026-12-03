@@ -13,4 +13,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v4
       - run: uv sync --extra dev
-      - run: uv run python -m pytest tests/ -v
+      - run: make lock-check
+      - run: make lint
+      - run: make cov

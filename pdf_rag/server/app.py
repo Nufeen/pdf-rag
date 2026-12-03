@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,23 +40,23 @@ _MODELS = ["pedro-ask", "pedro-research"]
 
 class AskRequest(BaseModel):
     question: str
-    llm_model: Optional[str] = None
-    embed_model: Optional[str] = None
-    top_k: Optional[int] = None
+    llm_model: str | None = None
+    embed_model: str | None = None
+    top_k: int | None = None
     show_sources: bool = True
     debug: bool = False
 
 
 class ResearchRequest(BaseModel):
     question: str
-    llm_model: Optional[str] = None
-    fast_model: Optional[str] = None
-    embed_model: Optional[str] = None
-    depth: Optional[int] = None
-    n_subquestions: Optional[int] = None
-    top_k: Optional[int] = None
-    languages: Optional[list[str]] = None
-    translate_model: Optional[str] = None
+    llm_model: str | None = None
+    fast_model: str | None = None
+    embed_model: str | None = None
+    depth: int | None = None
+    n_subquestions: int | None = None
+    top_k: int | None = None
+    languages: list[str] | None = None
+    translate_model: str | None = None
 
 
 class ChatMessage(BaseModel):
@@ -69,14 +69,14 @@ class ChatCompletionRequest(BaseModel):
     messages: list[ChatMessage]
     stream: bool = True
     # pedro-specific overrides (pass via extra_body in openai SDK)
-    top_k: Optional[int] = None
-    depth: Optional[int] = None
-    n_subquestions: Optional[int] = None
-    llm_model: Optional[str] = None
-    fast_model: Optional[str] = None
-    embed_model: Optional[str] = None
-    languages: Optional[list[str]] = None
-    translate_model: Optional[str] = None
+    top_k: int | None = None
+    depth: int | None = None
+    n_subquestions: int | None = None
+    llm_model: str | None = None
+    fast_model: str | None = None
+    embed_model: str | None = None
+    languages: list[str] | None = None
+    translate_model: str | None = None
     show_sources: bool = True
 
 
@@ -137,9 +137,7 @@ def make_app(
             for key, value in request.headers.items()
             if key.lower() not in {"authorization", "cookie", "x-api-key"}
         }
-        logger.info(
-            f"Incoming: {request.method} {request.url.path} | headers: {safe_headers}"
-        )
+        logger.info(f"Incoming: {request.method} {request.url.path} | headers: {safe_headers}")
         response = await call_next(request)
         logger.info(f"Response: {request.method} {request.url.path} -> {response.status_code}")
         return response
@@ -154,7 +152,7 @@ def make_app(
         **kwargs,
     ) -> AsyncIterator[tuple[str, str]]:
         """Run fn in a thread and yield raw (kind, text) tuples."""
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         q: asyncio.Queue = asyncio.Queue()
         capture_debug = debug or logger.isEnabledFor(logging.DEBUG)
 
@@ -282,6 +280,7 @@ def make_app(
     async def chat_completions(req: ChatCompletionRequest):
         question = next((m.content for m in reversed(req.messages) if m.role == "user"), "")
         is_research = "research" in req.model
+        kwargs: dict[str, Any]
 
         if is_research:
             fn = research
@@ -304,7 +303,7 @@ def make_app(
                 question=question,
                 db_path=db_path,
                 base_url=base_url,
-                llm_model=req.llm_model or llm_model,
+                llm_model=req.llm_model or ask_llm_model,
                 embed_model=req.embed_model or embed_model,
                 top_k=req.top_k or top_k,
                 show_sources=req.show_sources,

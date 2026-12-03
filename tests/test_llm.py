@@ -2,7 +2,6 @@ import pytest
 
 from pdf_rag.llm import build_context, generate_answer, load_prompt
 
-
 # ── load_prompt ───────────────────────────────────────────────────────────────
 
 
@@ -14,9 +13,7 @@ def test_load_prompt_existing_file_returns_content():
 
 def test_load_prompt_fills_placeholders():
     # synthesize.txt uses {question} and {context}
-    result = load_prompt(
-        "synthesize", question="What is entropy?", context="Some context."
-    )
+    result = load_prompt("synthesize", question="What is entropy?", context="Some context.")
     assert "What is entropy?" in result
     assert "Some context." in result
 

@@ -1,4 +1,5 @@
 """Synchronous SSE client for the pedro server. Runs inside worker threads."""
+
 from __future__ import annotations
 
 import json

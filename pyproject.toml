@@ -10,7 +10,7 @@ dependencies = [
     "click>=8.1.0",
     "numpy>=1.26.0",
     "requests>=2.31.0",
-    "tqdm>=4.66.0",
+    "python-dotenv>=1.0.0",
     "textual>=0.60.0",
     "fastapi>=0.110.0",
     "uvicorn[standard]>=0.29.0",
@@ -21,7 +21,8 @@ dependencies = [
 pedro = "pdf_rag.cli:cli"
 
 [project.optional-dependencies]
-dev = ["pytest", "responses", "httpx", "ruff"]
+dev = ["pytest", "pytest-cov", "responses", "httpx", "ruff", "ty==0.0.69"]
+hooks = ["lefthook>=1.9"]  # local git hooks only; kept out of `dev` (CI) as in abuser
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -30,3 +31,17 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["pdf_rag*"]
+
+[tool.ty.src]
+exclude = ["tests", "eval"]
+
+[tool.coverage.run]
+# Branch coverage shows untaken sides of guards that statement coverage hides;
+# `source` makes modules no test imports show up as 0% instead of vanishing.
+branch = true
+source = ["pdf_rag"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+exclude_also = ["if __name__ == .__main__.:", "if TYPE_CHECKING:"]

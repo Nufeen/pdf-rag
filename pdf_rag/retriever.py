@@ -1,4 +1,5 @@
 import time
+from typing import Any
 
 from chromadb import Collection
 
@@ -37,7 +38,10 @@ def query(
             error=f"{type(e).__name__}: {e}",
         )
         if "connection" in str(e).lower() or "refused" in str(e).lower():
-            raise SystemExit(f"Cannot reach embed provider at {embed_base_url(base_url)}. Check your provider settings.\nError: {e}")
+            raise SystemExit(
+                f"Cannot reach embed provider at {embed_base_url(base_url)}. "
+                f"Check your provider settings.\nError: {e}"
+            ) from e
         raise
     trace.log(
         "embedding finished",
@@ -70,23 +74,25 @@ def query(
     trace.log(
         "vector search finished",
         duration_ms=round((time.perf_counter() - search_started) * 1000, 1),
-        results=len(results["documents"][0]) if results.get("documents") else 0,
+        results=len((results.get("documents") or [[]])[0]),
     )
 
-    result_count = len(results["documents"][0]) if results.get("documents") else 0
-    chunks = []
+    # Chroma types these as Optional; `include=` above guarantees they are present.
+    documents = (results.get("documents") or [[]])[0]
+    metadatas = (results.get("metadatas") or [[]])[0]
+    distances = (results.get("distances") or [[]])[0]
+    result_count = len(documents)
+    chunks: list[dict[str, Any]] = []
     with trace.span("chunk materialization", result_rows=result_count):
-        for doc, meta, dist in zip(
-            results["documents"][0],
-            results["metadatas"][0],
-            results["distances"][0],
-        ):
-            chunks.append({
-                "text": doc,
-                "source_file": meta["source_file"],
-                "page_num": meta["page_num"],
-                "score": 1 - dist,
-            })
+        for doc, meta, dist in zip(documents, metadatas, distances, strict=True):
+            chunks.append(
+                {
+                    "text": doc,
+                    "source_file": meta["source_file"],
+                    "page_num": meta["page_num"],
+                    "score": 1 - dist,
+                }
+            )
     trace.log("chunks materialized", chunks=len(chunks))
 
     if trace.enabled:

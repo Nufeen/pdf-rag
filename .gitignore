@@ -33,6 +33,12 @@ eval/prompt_variants
 # User prompts
 prompts/user_prompts/*.txt
 
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
 # OS
 .DS_Store
 Thumbs.db

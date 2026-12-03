@@ -14,19 +14,22 @@ No real Ollama instance or PDF files are needed.
 ## Setup
 
 ```bash
-uv pip install -e ".[dev]" --system-certs
+make install              # uv sync --extra dev
+make install UV_FLAGS=--system-certs   # behind a TLS-inspecting proxy
 ```
 
 ## Linting
 
 ```bash
-uv run ruff check pdf_rag/ tests/ eval/
+make lint
 ```
 
 ## Run
 
 ```bash
-.venv/bin/python -m pytest tests/ -v
+make test     # quick run
+make cov      # with coverage (pytest-cov), missing lines shown
+make check    # lint + tests
 ```
 
 ## Watch mode

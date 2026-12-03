@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -9,8 +10,8 @@ def _int(name: str, default: int) -> int:
     val = os.getenv(name, str(default))
     try:
         return int(val)
-    except ValueError:
-        raise SystemExit(f"Invalid value for {name}: {val!r} (must be an integer)")
+    except ValueError as exc:
+        raise SystemExit(f"Invalid value for {name}: {val!r} (must be an integer)") from exc
 
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")

@@ -3,12 +3,11 @@ import responses
 
 from pdf_rag.tui.stream_client import stream_ask
 
-
 SERVER = "http://pedro.test"
 
 
 def _sse(*events: tuple[str, str]) -> str:
-    return "".join(f"event: {kind}\ndata: {{\"text\": \"{text}\"}}\n\n" for kind, text in events)
+    return "".join(f'event: {kind}\ndata: {{"text": "{text}"}}\n\n' for kind, text in events)
 
 
 @responses.activate

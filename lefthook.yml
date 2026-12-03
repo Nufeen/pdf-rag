@@ -1,0 +1,20 @@
+pre-commit:
+  jobs:
+    - name: ruff fix
+      glob: "*.py"
+      run: .venv/bin/ruff check --fix {staged_files}
+      stage_fixed: true
+
+    - name: ruff format
+      glob: "*.py"
+      run: .venv/bin/ruff format {staged_files}
+      stage_fixed: true
+
+    - name: ty check
+      glob: "*.py"
+      run: .venv/bin/ty check pdf_rag
+
+pre-push:
+  jobs:
+    - name: tests
+      run: .venv/bin/python -m pytest tests -q

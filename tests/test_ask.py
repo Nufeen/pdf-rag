@@ -10,7 +10,7 @@ def run_ask(args, seeded_col):
     runner = CliRunner()
     with patch("chromadb.PersistentClient") as mock_chroma:
         mock_chroma.return_value.get_or_create_collection.return_value = seeded_col
-        return runner.invoke(cli, ["ask"] + args + ["--ollama-url", OLLAMA_URL])
+        return runner.invoke(cli, ["ask", *args, "--ollama-url", OLLAMA_URL])
 
 
 def test_ask_basic(seeded_collection, mock_embed, mock_ollama_chat):
@@ -68,9 +68,7 @@ def test_ask_debug_traces_pipeline_steps(seeded_collection, mock_embed, mock_oll
 def test_ask_can_use_warm_server():
     calls = {}
 
-    def fake_stream_ask(
-        server_url, question, params, on_token, log_fn, check, debug_fn=None
-    ):
+    def fake_stream_ask(server_url, question, params, on_token, log_fn, check, debug_fn=None):
         calls.update(
             server_url=server_url,
             question=question,

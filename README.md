@@ -33,7 +33,7 @@ git clone https://github.com/Nufeen/pdf-rag.git && cd pdf-rag
 uv venv && source .venv/bin/activate && uv pip install -e .
 
 # 2. Point to your Ollama host and configure
-cp .env.example .env
+cp .env.ollama.example .env
 # edit .env — set OLLAMA_BASE_URL=http://<your-ollama-host>:11434
 
 # 3. Index your books
@@ -62,7 +62,8 @@ That's it. Re-run `pedro index ~/Books/` whenever you add new PDFs — only new 
 
 ## Testing
 
-See [tests/README.md](tests/README.md) for setup and how to run tests.
+`make install && make check` (lint + tests), `make cov` for coverage.
+See [tests/README.md](tests/README.md) for details.
 
 ## Project Structure
 
@@ -77,16 +78,22 @@ pdf-rag/
 │   ├── indexer.py          # PDF extraction, chunking, embedding, ChromaDB writes
 │   ├── retriever.py        # Query embedding + ChromaDB search
 │   ├── llm.py              # Prompt loading + streaming chat
+│   ├── context_manager.py  # Rolling session summary (TUI multi-turn context)
+│   ├── debug.py            # Debug tracing for `--debug` / `/debug`
 │   ├── session_log.py      # JSONL session logging
 │   ├── tui/                # Textual TUI app
 │   │   ├── app.py          # PedroApp — layout, bindings, worker dispatch
-│   │   └── stream_client.py # SSE client for server mode
+│   │   ├── stream_client.py # SSE client for server mode
+│   │   ├── pdf_export.py   # `/pdf` export
+│   │   └── welcome.py      # Startup banner
 │   └── server/             # FastAPI HTTP server
 │       ├── app.py          # make_app() factory, /v1/* endpoints
 │       └── README.md       # Server docs, SSE format, OpenAI usage
 ├── prompts/                # Prompt templates (editable, no reinstall needed)
-├── tests/                  # pytest suite (30 tests)
+├── eval/                   # RAG evaluation harness (see eval/README.md)
+├── tests/                  # pytest suite
 ├── adr/                    # Architecture Decision Records
+├── Makefile                # `make help` lists install/test/cov/lint/... targets
 └── pyproject.toml
 ```
 

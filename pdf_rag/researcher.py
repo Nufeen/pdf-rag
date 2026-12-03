@@ -44,7 +44,7 @@ def _parse_questions(text: str) -> list[str]:
 
 
 def plan_subquestions(
-    question: str, n: int, client, model: str, covered: list[str] = []
+    question: str, n: int, client, model: str, covered: list[str] | None = None
 ) -> list[str]:
     covered_text = "\n".join(f"- {q}" for q in covered) if covered else "(none)"
     prompt = load_prompt("plan_subquestions", n=str(n), question=question, covered=covered_text)
@@ -118,7 +118,7 @@ def synthesize(
         if "connection" in str(e).lower() or "refused" in str(e).lower():
             raise SystemExit(
                 f"Cannot reach LLM provider at {base_url}. Check your provider settings."
-            )
+            ) from e
         raise
 
 
@@ -239,7 +239,7 @@ def research(
                     on_token=on_token,
                 )
                 if session_ctx:
-                    session_ctx.update(question, final_answer, client, llm_model)
+                    session_ctx.update(question, final_answer, client=client, model=llm_model)
                 answer_finalized = True
                 break
             info(f"→ {len(followups)} follow-up sub-question(s) identified:")
@@ -286,7 +286,7 @@ def research(
             question, all_findings, client, llm_model, base_url, stream=True, on_token=on_token
         )
         if session_ctx:
-            session_ctx.update(question, final_answer, client, llm_model)
+            session_ctx.update(question, final_answer, client=client, model=llm_model)
 
     pages_by_file: dict[str, set[int]] = defaultdict(set)
     for finding in all_findings:
