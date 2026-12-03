@@ -6,7 +6,6 @@ import click
 from chromadb import Collection
 
 from .config import (
-    ASK_LLM_MODEL,
     COLLECTION_NAME,
     DB_PATH,
     EMBED_MODEL,
@@ -20,6 +19,7 @@ from .config import (
     TRANSLATE_MODEL,
 )
 from .context_manager import SessionContext
+from .debug import DebugFn, DebugTrace
 from .llm import generate_answer, load_prompt
 from .provider import make_client
 from .retriever import query
@@ -311,31 +311,95 @@ def run_ask(
     on_token: Callable[[str], None] | None = None,
     show_sources: bool = True,
     session_ctx: SessionContext | None = None,
+    debug_fn: DebugFn | None = None,
 ) -> str:
     """Run the ask pipeline. Returns the full answer string, or '' if no chunks found."""
     _info_fn = (lambda msg: log_fn(f"  {msg}")) if log_fn else _info
     _step_fn = (lambda msg: log_fn(f"\n🪅 {msg}")) if log_fn else _step
+    trace = DebugTrace(debug_fn, scope="ask")
 
-    collection = _open_collection(db_path)
-    chunks = query(question, collection, embed_model, base_url, top_k)
+    trace.log(
+        "pipeline started",
+        question_chars=len(question),
+        llm_model=llm_model,
+        embed_model=embed_model,
+        top_k=top_k,
+        show_sources=show_sources,
+        session_context_chars=len(session_ctx.summary) if session_ctx else 0,
+        session_turns=session_ctx.turn_count if session_ctx else 0,
+    )
+
+    with trace.span("open collection", db_path=db_path, collection=COLLECTION_NAME):
+        collection = _open_collection(db_path)
+
+    with trace.span("retrieval", top_k=top_k, embed_model=embed_model):
+        chunks = query(
+            question,
+            collection,
+            embed_model,
+            base_url,
+            top_k,
+            debug_fn=debug_fn,
+        )
     if not chunks:
+        trace.log(
+            "pipeline finished",
+            outcome="no_chunks",
+            total_duration_ms=round(trace.elapsed_ms, 1),
+        )
         _info_fn("No relevant content found. Have you indexed your PDF folder?")
         return ""
 
-    if show_sources:
-        _step_fn("Sources:")
-        for c in chunks:
-            _info_fn(f"{c['source_file']} (page {c['page_num']}, score: {c['score']:.3f})")
-        (log_fn or click.echo)("\n")
+    if trace.enabled:
+        scores = [chunk["score"] for chunk in chunks]
+        trace.log(
+            "retrieval summary",
+            chunks=len(chunks),
+            sources=sorted({chunk["source_file"] for chunk in chunks}),
+            best_score=round(max(scores), 4),
+            worst_score=round(min(scores), 4),
+        )
 
-    answer = generate_answer(
-        question=question,
-        chunks=chunks,
-        base_url=base_url,
+    if show_sources:
+        with trace.span("source display", chunks=len(chunks)):
+            _step_fn("Sources:")
+            for c in chunks:
+                _info_fn(f"{c['source_file']} (page {c['page_num']}, score: {c['score']:.3f})")
+            (log_fn or click.echo)("\n")
+
+    with trace.span(
+        "answer generation",
         llm_model=llm_model,
-        on_token=on_token,
-        session_context=session_ctx.summary if session_ctx else "",
+        context_chunks=len(chunks),
+    ):
+        answer = generate_answer(
+            question=question,
+            chunks=chunks,
+            base_url=base_url,
+            llm_model=llm_model,
+            on_token=on_token,
+            session_context=session_ctx.summary if session_ctx else "",
+            debug_fn=debug_fn,
+        )
+    trace.log(
+        "answer ready",
+        answer_chars=len(answer),
+        total_duration_ms=round(trace.elapsed_ms, 1),
     )
+
     if session_ctx and answer:
-        session_ctx.update(question, answer, client=make_client(base_url), model=llm_model)
+        with trace.span("session summary update", model=llm_model):
+            session_ctx.update(question, answer, client=make_client(base_url), model=llm_model)
+        trace.log(
+            "session context updated",
+            summary_chars=len(session_ctx.summary),
+            turns=session_ctx.turn_count,
+        )
+
+    trace.log(
+        "pipeline finished",
+        outcome="answered",
+        answer_chars=len(answer),
+        total_duration_ms=round(trace.elapsed_ms, 1),
+    )
     return answer

@@ -3,6 +3,7 @@ from textual.binding import Binding
 from textual.reactive import reactive
 from textual.widgets import Footer, Input, RichLog, Static
 from textual.worker import Worker, get_current_worker
+from rich.markup import escape
 
 from ..config import (
     LLM_MODEL,
@@ -70,6 +71,7 @@ class PedroApp(App):
 
     mode: reactive[str] = reactive("ask")
     top_k: reactive[int] = reactive(TOP_K)
+    debug_mode: reactive[bool] = reactive(False)
     _current_worker: Worker | None = None
     _last_answer: str = ""
     _history: list[dict] = []
@@ -96,6 +98,9 @@ class PedroApp(App):
     def watch_top_k(self, _: int) -> None:
         self._update_status()
 
+    def watch_debug_mode(self, _debug: bool) -> None:
+        self._update_status()
+
     def _update_status(self) -> None:
         mode = self.mode
         if mode == "ask":
@@ -104,6 +109,7 @@ class PedroApp(App):
             models = f"llm: [dim]{LLM_MODEL}[/dim]  fast: [dim]{FAST_MODEL}[/dim]"
         self.query_one("#status", Static).update(
             f" mode: [bold]{mode}[/bold]  │  {models}  │  top_k: [dim]{self.top_k}[/dim]"
+            + ("  │  debug: [dim]on[/dim]" if self.debug_mode else "")
         )
 
     def action_toggle_mode(self) -> None:
@@ -189,6 +195,11 @@ class PedroApp(App):
                 self.action_copy_answer()
             elif question == "/pdf":
                 self._action_export_pdf()
+            elif question == "/debug":
+                self.debug_mode = not self.debug_mode
+                state = "enabled" if self.debug_mode else "disabled"
+                log = self.query_one("#output", RichLog)
+                log.write(f"\n[bold cyan]>[/bold cyan] Debug {state}.\n")
             else:
                 log = self.query_one("#output", RichLog)
                 log.write(f"\n[red]Command not found: {question}[/red]\n")
@@ -221,6 +232,15 @@ class PedroApp(App):
         def log_fn(msg: str) -> None:
             self.call_from_thread(log.write, msg)
 
+        def debug_fn(msg: str) -> None:
+            nonlocal line_buf
+            # Flush a partially streamed answer line so diagnostics never get
+            # appended to answer text in the TUI.
+            if line_buf:
+                self.call_from_thread(log.write, line_buf)
+                line_buf = ""
+            self.call_from_thread(log.write, f"[dim]debug {escape(msg)}[/dim]")
+
         def check() -> None:
             if get_current_worker().is_cancelled:
                 raise InterruptedError
@@ -234,10 +254,12 @@ class PedroApp(App):
                         "llm_model": ASK_LLM_MODEL,
                         "embed_model": EMBED_MODEL,
                         "top_k": self.top_k,
+                        "debug": self.debug_mode,
                     },
                     on_token=emit,
                     log_fn=log_fn,
                     check=check,
+                    debug_fn=debug_fn if self.debug_mode else None,
                 )
             else:
                 run_ask(
@@ -250,6 +272,7 @@ class PedroApp(App):
                     log_fn=log_fn,
                     on_token=emit,
                     session_ctx=self._session_ctx,
+                    debug_fn=debug_fn if self.debug_mode else None,
                 )
             if line_buf:
                 self.call_from_thread(log.write, line_buf)

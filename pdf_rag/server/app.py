@@ -2,24 +2,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
-import logging
-import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
-
-logger = logging.getLogger("pedro")
-logger.setLevel(logging.INFO)
-handler = logging.StreamHandler()
-handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))
-logger.addHandler(handler)
 
 from ..config import (
     ASK_LLM_MODEL,
@@ -36,6 +29,12 @@ from ..config import (
 )
 from ..researcher import research, run_ask
 
+logger = logging.getLogger("pedro")
+logger.setLevel(logging.INFO)
+handler = logging.StreamHandler()
+handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))
+logger.addHandler(handler)
+
 _MODELS = ["pedro-ask", "pedro-research"]
 
 
@@ -45,6 +44,7 @@ class AskRequest(BaseModel):
     embed_model: Optional[str] = None
     top_k: Optional[int] = None
     show_sources: bool = True
+    debug: bool = False
 
 
 class ResearchRequest(BaseModel):
@@ -132,8 +132,13 @@ def make_app(
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
+        safe_headers = {
+            key: value
+            for key, value in request.headers.items()
+            if key.lower() not in {"authorization", "cookie", "x-api-key"}
+        }
         logger.info(
-            f"Incoming: {request.method} {request.url.path} | headers: {dict(request.headers)}"
+            f"Incoming: {request.method} {request.url.path} | headers: {safe_headers}"
         )
         response = await call_next(request)
         logger.info(f"Response: {request.method} {request.url.path} -> {response.status_code}")
@@ -141,10 +146,17 @@ def make_app(
 
     _pool = ThreadPoolExecutor(max_workers=4)
 
-    async def _run(fn, **kwargs) -> AsyncIterator[tuple[str, str]]:
+    async def _run(
+        fn,
+        *,
+        debug: bool = False,
+        request_id: str | None = None,
+        **kwargs,
+    ) -> AsyncIterator[tuple[str, str]]:
         """Run fn in a thread and yield raw (kind, text) tuples."""
         loop = asyncio.get_event_loop()
         q: asyncio.Queue = asyncio.Queue()
+        capture_debug = debug or logger.isEnabledFor(logging.DEBUG)
 
         def on_token(t: str) -> None:
             asyncio.run_coroutine_threadsafe(q.put(("token", t)), loop)
@@ -152,10 +164,35 @@ def make_app(
         def log_fn(msg: str) -> None:
             asyncio.run_coroutine_threadsafe(q.put(("log", msg)), loop)
 
-        def _done(_) -> None:
+        def debug_fn(msg: str) -> None:
+            line = f"request={request_id} {msg}" if request_id else msg
+            logger.debug(line)
+            if debug:
+                asyncio.run_coroutine_threadsafe(q.put(("debug", line)), loop)
+
+        def _done(future) -> None:
+            try:
+                exc = future.exception()
+            except BaseException as caught:
+                exc = caught
+            if exc is not None:
+                logger.error("Pipeline failed request=%s: %s", request_id, exc)
+                if debug:
+                    line = (
+                        f"request={request_id} server: pipeline failed | "
+                        f"error={type(exc).__name__}: {exc}"
+                    )
+                    asyncio.run_coroutine_threadsafe(q.put(("debug", line)), loop)
             asyncio.run_coroutine_threadsafe(q.put(None), loop)
 
-        future = loop.run_in_executor(_pool, lambda: fn(**kwargs, on_token=on_token, log_fn=log_fn))
+        def _invoke():
+            call_kwargs = dict(kwargs, on_token=on_token, log_fn=log_fn)
+            # Only the ask pipeline currently exposes step-level debug events.
+            if capture_debug and fn is run_ask:
+                call_kwargs["debug_fn"] = debug_fn
+            return fn(**call_kwargs)
+
+        future = loop.run_in_executor(_pool, _invoke)
         future.add_done_callback(_done)
 
         while True:
@@ -164,8 +201,14 @@ def make_app(
                 break
             yield item
 
-    async def _stream_pedro(fn, **kwargs) -> AsyncIterator[str]:
-        async for kind, text in _run(fn, **kwargs):
+    async def _stream_pedro(
+        fn,
+        *,
+        debug: bool = False,
+        request_id: str | None = None,
+        **kwargs,
+    ) -> AsyncIterator[str]:
+        async for kind, text in _run(fn, debug=debug, request_id=request_id, **kwargs):
             yield _sse_pedro(kind, text)
         yield _sse_pedro("done")
 
@@ -183,9 +226,12 @@ def make_app(
 
     @app.post("/v1/ask")
     async def ask(req: AskRequest) -> StreamingResponse:
+        request_id = uuid.uuid4().hex[:8]
         return StreamingResponse(
             _stream_pedro(
                 run_ask,
+                debug=req.debug,
+                request_id=request_id,
                 question=req.question,
                 db_path=db_path,
                 base_url=base_url,

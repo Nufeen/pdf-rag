@@ -259,7 +259,48 @@ pedro ask "What is entropy?" --model llama3.1:70b
 pedro ask "What is entropy?" --embed-model bge-m3 --top-k 8
 ```
 
-Available flags: `--model`, `--embed-model`, `--ollama-url`, `--top-k`, `--no-sources`, `--db-path`
+Available flags: `--model`, `--embed-model`, `--ollama-url`, `--top-k`, `--no-sources`, `--debug`, `--server-url`, `--db-path`
+
+### Ask diagnostics
+
+Use `--debug` to trace each ask stage without changing the answer stream:
+
+```bash
+pedro ask "What is entropy?" --debug
+```
+
+Debug lines are prefixed with `[debug]` and include:
+
+- Collection opening and retrieval result counts
+- Embedding provider/model, latency, and vector dimensions
+- ChromaDB search latency, result scores, source files, and pages
+- Context/prompt sizes and prompt source (metadata only, not prompt text)
+- LLM provider/model, time to first token, stream duration, and answer size
+- Session-summary update timing and total ask duration
+
+In TUI mode, type `/debug` to toggle the same diagnostics. The status bar shows
+a `debug: on` indicator while enabled. When the TUI is connected to a server,
+diagnostics are streamed as separate `debug` SSE events and are never mixed into
+answer tokens.
+
+### Avoiding Chroma cold starts
+
+A standalone `pedro ask` starts a new process, so Chroma may need to load the
+vector index before the first search. On large collections this can take
+several seconds; subsequent searches in the same process are much faster.
+
+Keep a server running to reuse the warm index:
+
+```bash
+# Terminal 1
+pedro serve
+
+# Terminal 2 (or set PEDRO_SERVER_URL in your environment)
+pedro ask "What is entropy?" --server-url http://127.0.0.1:8000
+```
+
+The first request after server startup still pays the one-time index-load cost.
+Subsequent requests reuse the warm collection.
 
 ## 🧠 Deep Research
 
@@ -392,6 +433,7 @@ If you are starting fresh or can afford a re-index, use `bge-m3`. If you have an
 ## PDF Export
 
 In TUI mode, type `/pdf` and press Enter to export the last answer to a PDF file.
+Type `/debug` to toggle ask-pipeline diagnostics.
 
 ```
 > /pdf
@@ -423,7 +465,7 @@ See **[pdf_rag/server/README.md](pdf_rag/server/README.md)** for endpoints, SSE 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PEDRO_SERVER_URL` | `` (standalone) | If set, TUI connects to this server instead of running locally |
+| `PEDRO_SERVER_URL` | `` (standalone) | If set, TUI and `pedro ask` use this server instead of running locally |
 
 ## Re-indexing Everything
 
@@ -454,7 +496,7 @@ pedro index ~/Books/ --force
 | `RESEARCH_N_SUBQUESTIONS` | `3`                      | Sub-questions per iteration for `pedro research`                                            |
 | `SEARCH_LANGUAGES`        | `` (disabled)            | Comma-separated languages for query translation in `pedro research` (e.g. `Russian,French`) |
 | `TRANSLATE_MODEL`         | `FAST_MODEL`             | Model used to translate sub-questions when `SEARCH_LANGUAGES` is set                        |
-| `PEDRO_SERVER_URL`        | `` (standalone)          | If set, TUI connects to this server instead of running the pipeline in-process               |
+| `PEDRO_SERVER_URL`        | `` (standalone)          | If set, TUI and `pedro ask` use this server instead of running the pipeline in-process         |
 | `PEDRO_PDF_PATH`          | `~/.pedro/exports`       | Directory where `/pdf` TUI command writes exported PDF files                                 |
 
 All variables can also be passed as CLI flags — run `pedro index --help`, `pedro ask --help`, or `pedro research --help` for details.

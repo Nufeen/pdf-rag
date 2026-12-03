@@ -4,7 +4,6 @@ from pathlib import Path
 import chromadb
 import click
 import fitz  # PyMuPDF
-from tqdm import tqdm
 
 from .chunker import split_text
 from .config import (

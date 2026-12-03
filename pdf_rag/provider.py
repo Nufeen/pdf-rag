@@ -110,11 +110,23 @@ def embed(
     return _ollama_embed(texts, model, base_url, batch_size)
 
 
+def chat_target(base_url: str = OLLAMA_BASE_URL) -> tuple[str, str]:
+    """Return (provider, URL) used for chat, for diagnostics."""
+    if PROVIDER_TYPE == "openai":
+        return "openai", OPENAI_BASE_URL
+    return "ollama", base_url
+
+
+def embed_target(base_url: str = OLLAMA_BASE_URL) -> tuple[str, str]:
+    """Return (provider, URL) used for embeddings, for diagnostics."""
+    if EMBED_PROVIDER == "openai":
+        return "openai", OPENAI_BASE_URL
+    return "ollama", base_url
+
+
 def embed_base_url(base_url: str = OLLAMA_BASE_URL) -> str:
     """Return the URL embeddings are sent to (for error messages)."""
-    if EMBED_PROVIDER == "openai":
-        return OPENAI_BASE_URL
-    return base_url
+    return embed_target(base_url)[1]
 
 
 def _ollama_embed(texts: list[str], model: str, base_url: str, batch_size: int) -> list[list[float]]:

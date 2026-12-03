@@ -13,6 +13,7 @@ _BANNER = """\
   [bold]Escape[/bold]     cancel in-progress query
   [bold]Ctrl+Y[/bold]     copy last answer to clipboard
   [bold]Ctrl+A[/bold]     copy full session to clipboard
+  [bold]/debug[/bold]     toggle ask-mode pipeline diagnostics
   [bold]Ctrl+C[/bold]     quit\
 """
 

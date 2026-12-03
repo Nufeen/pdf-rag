@@ -70,17 +70,68 @@ def index(folder, db_path, embed_model, ollama_url, force):
     "--top-k", default=TOP_K, show_default=True, type=int, help="Number of chunks to retrieve"
 )
 @click.option("--no-sources", is_flag=True, help="Hide retrieved source list")
-def ask(question, db_path, model, embed_model, ollama_url, top_k, no_sources):
+@click.option(
+    "--debug",
+    is_flag=True,
+    help="Show retrieval, prompt, LLM timing, and session diagnostics",
+)
+@click.option(
+    "--server-url",
+    envvar="PEDRO_SERVER_URL",
+    default="",
+    help="Use a running pedro server (avoids cold-starting Chroma for each ask)",
+)
+def ask(
+    question,
+    db_path,
+    model,
+    embed_model,
+    ollama_url,
+    top_k,
+    no_sources,
+    debug,
+    server_url,
+):
     """Ask a QUESTION against the indexed PDF library."""
-    run_ask(
-        question=question,
-        db_path=db_path,
-        base_url=ollama_url,
-        llm_model=model,
-        embed_model=embed_model,
-        top_k=top_k,
-        show_sources=not no_sources,
-    )
+
+    def debug_fn(message: str) -> None:
+        click.echo(click.style(f"  [debug] {message}", fg="bright_black"))
+
+    if server_url:
+        from .tui.stream_client import stream_ask
+
+        try:
+            stream_ask(
+                server_url.rstrip("/"),
+                question,
+                {
+                    "llm_model": model,
+                    "embed_model": embed_model,
+                    "top_k": top_k,
+                    "show_sources": not no_sources,
+                    "debug": debug,
+                },
+                on_token=lambda token: print(token, end="", flush=True),
+                log_fn=lambda message: click.echo(message),
+                check=lambda: None,
+                debug_fn=debug_fn if debug else None,
+            )
+        except Exception as exc:
+            raise click.ClickException(
+                f"Server ask failed at {server_url}: {exc}"
+            ) from exc
+        print()
+    else:
+        run_ask(
+            question=question,
+            db_path=db_path,
+            base_url=ollama_url,
+            llm_model=model,
+            embed_model=embed_model,
+            top_k=top_k,
+            show_sources=not no_sources,
+            debug_fn=debug_fn if debug else None,
+        )
     click.echo(click.style(f"model: {model}", fg="bright_black"))
 
 

@@ -67,6 +67,39 @@ def test_ask_token_contains_response(seeded_collection, mock_embed, mock_ollama_
     assert "Response from" in tokens
 
 
+def test_ask_debug_events_are_opt_in(seeded_collection, mock_embed, mock_ollama_chat):
+    app = make_app(db_path="unused", base_url=OLLAMA_URL)
+    with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
+        with TestClient(app) as client:
+            with client.stream(
+                "POST",
+                "/v1/ask",
+                json={"question": "What is entropy?", "debug": True},
+            ) as r:
+                events = parse_sse(r)
+
+    debug_text = " ".join(e["text"] for e in events if e["kind"] == "debug")
+    assert debug_text
+    assert "request=" in debug_text
+    assert "embedding request" in debug_text
+    assert "vector search finished" in debug_text
+    assert "prompt prepared" in debug_text
+    assert "answer completed" in debug_text
+    # Debug uses a separate SSE event type and does not alter answer tokens.
+    tokens = "".join(e["text"] for e in events if e["kind"] == "token")
+    assert tokens.startswith("Response from ")
+    assert "debug" not in tokens
+
+
+def test_ask_has_no_debug_events_by_default(seeded_collection, mock_embed, mock_ollama_chat):
+    app = make_app(db_path="unused", base_url=OLLAMA_URL)
+    with patch("pdf_rag.researcher._open_collection", return_value=seeded_collection):
+        with TestClient(app) as client:
+            with client.stream("POST", "/v1/ask", json={"question": "What is entropy?"}) as r:
+                events = parse_sse(r)
+    assert not any(e["kind"] == "debug" for e in events)
+
+
 # ── /v1/research ──────────────────────────────────────────────────────────────
 
 def test_research_streams_tokens(seeded_collection, mock_embed, mock_ollama_chat):

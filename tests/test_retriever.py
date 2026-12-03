@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import chromadb
 
 from pdf_rag.retriever import query
@@ -43,3 +45,20 @@ def test_query_score_is_between_0_and_1(seeded_collection, mock_embed):
     result = query("What is entropy?", seeded_collection, base_url=OLLAMA_URL, top_k=2)
     for chunk in result:
         assert 0.0 <= chunk["score"] <= 1.0
+
+
+def test_query_debug_does_not_count_collection(seeded_collection, mock_embed):
+    """collection.count() is too slow on large collections for the query path."""
+    with patch.object(
+        seeded_collection,
+        "count",
+        side_effect=AssertionError("collection.count() must not be called"),
+    ):
+        result = query(
+            "What is entropy?",
+            seeded_collection,
+            base_url=OLLAMA_URL,
+            top_k=2,
+            debug_fn=lambda _message: None,
+        )
+    assert result

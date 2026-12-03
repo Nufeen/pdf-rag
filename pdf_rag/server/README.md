@@ -53,16 +53,31 @@ data: {}
 ```
 
 - `log` — pipeline step messages
+- `debug` — opt-in ask diagnostics (stage timings, retrieval, prompt/LLM metadata)
 - `token` — individual answer tokens
 - `done` — end of stream
+
+`POST /v1/ask` accepts `"debug": true` to emit `debug` events. Debug events use
+the same SSE envelope and are never mixed into `token` content. Each event also
+carries the server request ID:
+
+```
+event: debug
+data: {"text": "request=3f9a1c02 retrieval: vector search finished | duration_ms=12.4 results=5"}
+```
+
+Diagnostics include metadata such as model names, latencies, vector dimensions,
+scores, and sizes; full prompts, document chunks, embeddings, and credentials are
+not emitted.
 
 ```bash
 curl -N -X POST http://localhost:8000/v1/ask \
   -H "Content-Type: application/json" \
-  -d '{"question": "What is entropy?"}'
+  -d '{"question": "What is entropy?", "debug": true}'
 ```
 
-All request fields are optional — the server falls back to its config defaults.
+`question` is required; all other request fields are optional and fall back to the
+server's config defaults.
 
 ## OpenAI-compatible usage
 
@@ -98,7 +113,7 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-## Connecting the TUI to the server
+## Connecting the TUI or CLI to the server
 
 ```bash
 # Terminal 1 — server
@@ -106,15 +121,26 @@ pedro serve
 
 # Terminal 2 — TUI as a client
 PEDRO_SERVER_URL=http://localhost:8000 pedro
+
+# Or run a single ask through the warm server
+PEDRO_SERVER_URL=http://localhost:8000 pedro ask "What is entropy?"
+# Equivalent: pedro ask "What is entropy?" --server-url http://localhost:8000
 ```
 
-Without `PEDRO_SERVER_URL` the TUI works standalone (no server needed).
+Without `PEDRO_SERVER_URL` the TUI works standalone (no server needed). Using
+the server for `pedro ask` avoids paying Chroma's cold-start cost in a new
+process for every question; the first request after server startup still loads
+the collection.
 
 ## Implementation
 
 `make_app(db_path, base_url, ...)` factory creates the FastAPI app with injected config — used by `pedro serve` and by tests (which inject an in-memory ChromaDB collection without touching the filesystem).
 
-Sync pipeline functions (`run_ask`, `research`) run in a `ThreadPoolExecutor`. Callbacks (`on_token`, `log_fn`) push events into an `asyncio.Queue` that the SSE generator drains.
+Sync pipeline functions (`run_ask`, `research`) run in a `ThreadPoolExecutor`.
+Callbacks (`on_token`, `log_fn`, `debug_fn`) push events into an `asyncio.Queue`
+that the SSE generator drains. Ask debug events are opt-in per request; server
+logs use Python's `DEBUG` level. Request headers logged by the middleware have
+`Authorization`, `Cookie`, and `X-API-Key` removed.
 
 ## Server Configuration
 
